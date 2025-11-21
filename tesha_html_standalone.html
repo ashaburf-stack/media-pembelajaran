@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modul Digital Interaktif TESHA - SMK Negeri Wonosari</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .fade-in {
+            animation: fadeIn 0.3s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-green-50">
+    <div id="app" class="min-h-screen p-4 md:p-8">
+        <div class="max-w-6xl mx-auto" id="content"></div>
+    </div>
+
+    <script>
+        // State Management
+        let state = {
+            currentPage: 'home',
+            selectedSystem: null,
+            quizAnswers: {},
+            showResults: false,
+            calculatorData: { voltage: '', current: '', efficiency: '' },
+            calculatorResult: null
+        };
+
+        // Data Systems
+        const systems = {
+            solar: {
+                title: 'Pembangkit Listrik Tenaga Surya (PLTS)',
+                icon: '☀️',
+                color: 'bg-yellow-500',
+                components: [
+                    'Panel Surya (Solar Panel)',
+                    'Charge Controller',
+                    'Inverter',
+                    'Baterai/Aki',
+                    'Beban (Lampu/Peralatan)'
+                ],
+                principle: 'Panel surya mengubah energi cahaya matahari menjadi energi listrik DC melalui efek fotovoltaik. Charge controller mengatur pengisian baterai, dan inverter mengubah DC menjadi AC.',
+                steps: [
+                    'Pastikan panel surya bersih dan menghadap matahari',
+                    'Hubungkan panel surya ke charge controller',
+                    'Sambungkan baterai ke charge controller',
+                    'Hubungkan inverter ke baterai',
+                    'Sambungkan beban ke output inverter',
+                    'Ukur tegangan dan arus menggunakan multimeter'
+                ]
+            },
+            hydro: {
+                title: 'Pembangkit Listrik Tenaga Air (PLTA)',
+                icon: '💧',
+                color: 'bg-blue-500',
+                components: [
+                    'Turbin Air',
+                    'Generator DC',
+                    'Regulator Tegangan',
+                    'Sistem Transmisi',
+                    'Beban'
+                ],
+                principle: 'Air yang mengalir memutar turbin, energi kinetik air diubah menjadi energi mekanik putaran, kemudian generator mengubahnya menjadi energi listrik.',
+                steps: [
+                    'Atur aliran air ke turbin dengan debit stabil',
+                    'Pastikan turbin berputar dengan lancar',
+                    'Hubungkan generator ke regulator tegangan',
+                    'Sambungkan beban ke output regulator',
+                    'Ukur RPM turbin dan output listrik',
+                    'Catat hasil pengukuran'
+                ]
+            },
+            wind: {
+                title: 'Pembangkit Listrik Tenaga Angin (PLTB)',
+                icon: '🌪️',
+                color: 'bg-green-500',
+                components: [
+                    'Turbin Angin (Blade)',
+                    'Generator DC',
+                    'Charge Controller',
+                    'Baterai',
+                    'Beban'
+                ],
+                principle: 'Energi kinetik angin memutar blade turbin, putaran ini diteruskan ke generator yang mengubahnya menjadi energi listrik DC.',
+                steps: [
+                    'Pastikan blade dapat berputar bebas',
+                    'Posisikan turbin menghadap arah angin',
+                    'Hubungkan generator ke charge controller',
+                    'Sambungkan baterai dan beban',
+                    'Ukur kecepatan angin dan output daya',
+                    'Analisis efisiensi konversi energi'
+                ]
+            },
+            hybrid: {
+                title: 'Sistem Energi Hybrid',
+                icon: '🔋',
+                color: 'bg-purple-500',
+                components: [
+                    'Panel Surya',
+                    'Turbin Angin',
+                    'Turbin Air',
+                    'Hybrid Controller',
+                    'Bank Baterai',
+                    'Inverter Hybrid'
+                ],
+                principle: 'Menggabungkan tiga sumber energi terbarukan untuk menghasilkan daya yang lebih stabil dan kontinyu. Hybrid controller mengatur prioritas sumber energi.',
+                steps: [
+                    'Rangkai masing-masing sistem (PLTS, PLTB, PLTA)',
+                    'Hubungkan semua output ke hybrid controller',
+                    'Sambungkan bank baterai ke controller',
+                    'Hubungkan inverter hybrid',
+                    'Atur prioritas sumber energi',
+                    'Monitor output total dan bandingkan efisiensi'
+                ]
+            }
+        };
+
+        const quizQuestions = [
+            {
+                id: 1,
+                question: 'Apa fungsi utama charge controller pada sistem PLTS?',
+                options: [
+                    'Mengubah DC menjadi AC',
+                    'Mengatur pengisian baterai agar tidak overcharge',
+                    'Meningkatkan tegangan output',
+                    'Menyimpan energi listrik'
+                ],
+                correct: 1
+            },
+            {
+                id: 2,
+                question: 'Pada PLTA, energi apa yang pertama kali diubah oleh turbin?',
+                options: [
+                    'Energi listrik menjadi energi mekanik',
+                    'Energi kinetik menjadi energi mekanik',
+                    'Energi potensial menjadi energi panas',
+                    'Energi mekanik menjadi energi listrik'
+                ],
+                correct: 1
+            },
+            {
+                id: 3,
+                question: 'Mengapa sistem hybrid lebih stabil dibanding sistem tunggal?',
+                options: [
+                    'Karena lebih murah',
+                    'Karena menggunakan baterai lebih besar',
+                    'Karena menggabungkan beberapa sumber energi',
+                    'Karena lebih mudah dipasang'
+                ],
+                correct: 2
+            }
+        ];
+
+        // Render Functions
+        function renderHome() {
+            return `
+                <div class="space-y-6 fade-in">
+                    <div class="bg-gradient-to-r from-green-500 to-blue-500 text-white p-8 rounded-lg shadow-xl">
+                        <h1 class="text-4xl font-bold mb-2">Modul Digital Interaktif TESHA</h1>
+                        <p class="text-xl">Teknik Energi Surya, Hidro, dan Angin</p>
+                        <p class="mt-2">SMK Negeri Wonosari - Program Keahlian TESHA</p>
+                    </div>
+
+                    <div class="bg-blue-50 border-l-4 border-blue-500 p-4 rounded shadow">
+                        <h3 class="font-bold text-blue-900 mb-2">📚 Tujuan Pembelajaran:</h3>
+                        <ul class="list-disc list-inside space-y-1 text-sm text-blue-800">
+                            <li>Memahami prinsip kerja sistem pembangkit energi terbarukan</li>
+                            <li>Mengidentifikasi komponen utama setiap sistem</li>
+                            <li>Mampu merancang sistem pembangkit hybrid sederhana</li>
+                            <li>Menganalisis efisiensi sistem energi terbarukan</li>
+                        </ul>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        ${Object.entries(systems).map(([key, system]) => `
+                            <button onclick="navigateTo('detail', '${key}')" 
+                                class="p-6 bg-white border-2 border-gray-200 rounded-lg hover:border-blue-500 hover:shadow-lg transition-all text-left">
+                                <div class="${system.color} w-16 h-16 rounded-full flex items-center justify-center mb-4 text-3xl">
+                                    ${system.icon}
+                                </div>
+                                <h3 class="font-bold text-lg mb-2">${system.title}</h3>
+                                <p class="text-sm text-gray-600">Klik untuk mempelajari lebih lanjut →</p>
+                            </button>
+                        `).join('')}
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <button onclick="navigateTo('calculator')" 
+                            class="p-6 bg-gradient-to-br from-orange-400 to-orange-600 text-white rounded-lg hover:shadow-lg transition-all">
+                            <div class="text-4xl mb-2">🧮</div>
+                            <p class="font-bold text-lg">Kalkulator Efisiensi</p>
+                        </button>
+                        <button onclick="navigateTo('quiz')" 
+                            class="p-6 bg-gradient-to-br from-purple-400 to-purple-600 text-white rounded-lg hover:shadow-lg transition-all">
+                            <div class="text-4xl mb-2">📝</div>
+                            <p class="font-bold text-lg">Kuis Evaluasi</p>
+                        </button>
+                        <button onclick="navigateTo('jobsheet')" 
+                            class="p-6 bg-gradient-to-br from-teal-400 to-teal-600 text-white rounded-lg hover:shadow-lg transition-all">
+                            <div class="text-4xl mb-2">⚡</div>
+                            <p class="font-bold text-lg">E-Jobsheet</p>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderDetail() {
+            const system = systems[state.selectedSystem];
+            if (!system) return renderHome();
+
+            return `
+                <div class="space-y-6 fade-in">
+                    <button onclick="navigateTo('home')" class="flex items-center text-blue-600 hover:text-blue-800 font-semibold">
+                        ← Kembali ke Menu Utama
+                    </button>
+
+                    <div class="${system.color} text-white p-6 rounded-lg shadow-xl">
+                        <div class="flex items-center gap-4">
+                            <div class="text-5xl">${system.icon}</div>
+                            <h2 class="text-3xl font-bold">${system.title}</h2>
+                        </div>
+                    </div>
+
+                    <div class="bg-white border rounded-lg p-6 shadow">
+                        <h3 class="font-bold text-xl mb-4">📖 Prinsip Kerja</h3>
+                        <p class="text-gray-700 leading-relaxed">${system.principle}</p>
+                    </div>
+
+                    <div class="bg-white border rounded-lg p-6 shadow">
+                        <h3 class="font-bold text-xl mb-4">🔧 Komponen Utama</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            ${system.components.map(comp => `
+                                <div class="flex items-center gap-2 p-3 bg-gray-50 rounded">
+                                    <span class="text-green-500 text-xl">✓</span>
+                                    <span>${comp}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <div class="bg-white border rounded-lg p-6 shadow">
+                        <h3 class="font-bold text-xl mb-4">📋 Langkah-Langkah Praktikum</h3>
+                        <ol class="space-y-3">
+                            ${system.steps.map((step, idx) => `
+                                <li class="flex gap-3">
+                                    <span class="flex-shrink-0 w-8 h-8 bg-blue-500 text-white rounded-full flex items-center justify-center font-bold">
+                                        ${idx + 1}
+                                    </span>
+                                    <span class="pt-1">${step}</span>
+                                </li>
+                            `).join('')}
+                        </ol>
+                    </div>
+
+                    <div class="bg-yellow-50 border-l-4 border-yellow-500 p-4 rounded">
+                        <h4 class="font-bold text-yellow-900 mb-2">⚠️ Keselamatan Kerja (K3)</h4>
+                        <ul class="list-disc list-inside text-sm text-yellow-800 space-y-1">
+                            <li>Pastikan semua koneksi kabel dalam kondisi baik</li>
+                            <li>Gunakan multimeter dengan benar</li>
+                            <li>Jangan menyentuh terminal saat sistem aktif</li>
+                            <li>Ikuti instruksi guru/pembimbing</li>
+                        </ul>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderCalculator() {
+            return `
+                <div class="space-y-6 fade-in">
+                    <button onclick="navigateTo('home')" class="flex items-center text-blue-600 hover:text-blue-800 font-semibold">
+                        ← Kembali ke Menu Utama
+                    </button>
+
+                    <div class="bg-gradient-to-r from-orange-500 to-orange-600 text-white p-6 rounded-lg shadow-xl">
+                        <h2 class="text-3xl font-bold flex items-center gap-3">
+                            🧮 Kalkulator Efisiensi Energi
+                        </h2>
+                        <p class="mt-2">Hitung daya dan efisiensi sistem pembangkit</p>
+                    </div>
+
+                    <div class="bg-white border rounded-lg p-6 shadow space-y-4">
+                        <div>
+                            <label class="block font-bold mb-2">Tegangan (Volt)</label>
+                            <input type="number" id="voltage" class="w-full p-3 border rounded-lg" 
+                                placeholder="Masukkan tegangan dalam Volt" value="${state.calculatorData.voltage}">
+                        </div>
+
+                        <div>
+                            <label class="block font-bold mb-2">Arus (Ampere)</label>
+                            <input type="number" id="current" class="w-full p-3 border rounded-lg" 
+                                placeholder="Masukkan arus dalam Ampere" value="${state.calculatorData.current}">
+                        </div>
+
+                        <div>
+                            <label class="block font-bold mb-2">Efisiensi (%) - Opsional</label>
+                            <input type="number" id="efficiency" class="w-full p-3 border rounded-lg" 
+                                placeholder="Masukkan efisiensi (contoh: 85)" value="${state.calculatorData.efficiency}">
+                        </div>
+
+                        <button onclick="calculate()" 
+                            class="w-full bg-orange-500 text-white py-3 rounded-lg font-bold hover:bg-orange-600 transition-colors">
+                            Hitung Daya
+                        </button>
+
+                        <div id="calcResult"></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderQuiz() {
+            if (!state.showResults) {
+                return `
+                    <div class="space-y-6 fade-in">
+                        <button onclick="navigateTo('home')" class="flex items-center text-blue-600 hover:text-blue-800 font-semibold">
+                            ← Kembali ke Menu Utama
+                        </button>
+
+                        <div class="bg-gradient-to-r from-purple-500 to-purple-600 text-white p-6 rounded-lg shadow-xl">
+                            <h2 class="text-3xl font-bold">📝 Kuis Evaluasi Pembelajaran</h2>
+                            <p class="mt-2">Uji pemahaman Anda tentang energi terbarukan</p>
+                        </div>
+
+                        <div class="space-y-6">
+                            ${quizQuestions.map((q, qIdx) => `
+                                <div class="bg-white border rounded-lg p-6 shadow">
+                                    <h3 class="font-bold text-lg mb-4">
+                                        ${qIdx + 1}. ${q.question}
+                                    </h3>
+                                    <div class="space-y-2">
+                                        ${q.options.map((option, oIdx) => `
+                                            <button onclick="answerQuiz(${q.id}, ${oIdx})" 
+                                                class="w-full text-left p-4 border-2 rounded-lg transition-all ${
+                                                    state.quizAnswers[q.id] === oIdx 
+                                                        ? 'border-purple-500 bg-purple-50' 
+                                                        : 'border-gray-200 hover:border-purple-300'
+                                                }">
+                                                <div class="flex items-center gap-3">
+                                                    <div class="w-6 h-6 rounded-full border-2 flex items-center justify-center ${
+                                                        state.quizAnswers[q.id] === oIdx 
+                                                            ? 'border-purple-500 bg-purple-500 text-white' 
+                                                            : 'border-gray-300'
+                                                    }">
+                                                        ${state.quizAnswers[q.id] === oIdx ? '✓' : ''}
+                                                    </div>
+                                                    <span>${option}</span>
+                                                </div>
+                                            </button>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            `).join('')}
+
+                            <button onclick="showQuizResults()" 
+                                ${Object.keys(state.quizAnswers).length < quizQuestions.length ? 'disabled' : ''}
+                                class="w-full bg-purple-500 text-white py-4 rounded-lg font-bold hover:bg-purple-600 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed">
+                                ${Object.keys(state.quizAnswers).length < quizQuestions.length 
+                                    ? `Jawab semua soal (${Object.keys(state.quizAnswers).length}/${quizQuestions.length})` 
+                                    : 'Lihat Hasil'}
+                            </button>
+                        </div>
+                    </div>
+                `;
+            } else {
+                const score = calculateQuizScore();
+                return `
+                    <div class="space-y-6 fade-in">
+                        <button onclick="navigateTo('home')" class="flex items-center text-blue-600 hover:text-blue-800 font-semibold">
+                            ← Kembali ke Menu Utama
+                        </button>
+
+                        <div class="${score >= 70 ? 'bg-green-50 border-2 border-green-500' : 'bg-red-50 border-2 border-red-500'} p-8 rounded-lg text-center shadow-xl">
+                            <h3 class="text-4xl font-bold mb-4">
+                                Skor Anda: ${score.toFixed(0)}
+                            </h3>
+                            <p class="text-xl">
+                                ${score >= 70 ? '🎉 Selamat! Anda lulus!' : '📚 Tetap semangat belajar!'}
+                            </p>
+                        </div>
+
+                        ${quizQuestions.map((q, qIdx) => {
+                            const userAnswer = state.quizAnswers[q.id];
+                            return `
+                                <div class="bg-white border rounded-lg p-6 shadow">
+                                    <h3 class="font-bold text-lg mb-4">
+                                        ${qIdx + 1}. ${q.question}
+                                    </h3>
+                                    <div class="space-y-2">
+                                        ${q.options.map((option, oIdx) => {
+                                            const isCorrect = oIdx === q.correct;
+                                            const isUserAnswer = userAnswer === oIdx;
+                                            return `
+                                                <div class="p-4 border-2 rounded-lg ${
+                                                    isCorrect ? 'border-green-500 bg-green-50' :
+                                                    isUserAnswer ? 'border-red-500 bg-red-50' : 'border-gray-200'
+                                                }">
+                                                    <div class="flex items-center gap-3">
+                                                        ${isCorrect ? '<span class="text-green-500 text-xl">✓</span>' : 
+                                                          isUserAnswer ? '<span class="text-red-500 text-xl">✗</span>' : ''}
+                                                        <span>${option}</span>
+                                                    </div>
+                                                </div>
+                                            `;
+                                        }).join('')}
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+
+                        <button onclick="retakeQuiz()" 
+                            class="w-full bg-purple-500 text-white py-4 rounded-lg font-bold hover:bg-purple-600 transition-colors">
+                            Ulangi Kuis
+                        </button>
+                    </div>
+                `;
+            }
+        }
+
+        function renderJobsheet() {
+            return `
+                <div class="space-y-6 fade-in">
+                    <button onclick="navigateTo('home')" class="flex items-center text-blue-600 hover:text-blue-800 font-semibold">
+                        ← Kembali ke Menu Utama
+                    </button>
+
+                    <div class="bg-gradient-to-r from-teal-500 to-teal-600 text-white p-6 rounded-lg shadow-xl">
+                        <h2 class="text-3xl font-bold">⚡ E-Jobsheet Praktikum</h2>
+                        <p class="mt-2">Template lembar kerja praktikum digital</p>
+                    </div>
+
+                    <div class="bg-white border rounded-lg p-6 shadow space-y-6">
+                        <div>
+                            <h3 class="font-bold text-xl mb-4">Informasi Praktikum</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div>
+                                    <label class="block text-sm font-bold mb-1">Nama Praktikan</label>
+                                    <input type="text" class="w-full p-2 border rounded" placeholder="Nama lengkap">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold mb-1">Kelas</label>
+                                    <input type="text" class="w-full p-2 border rounded" placeholder="XI TESHA">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold mb-1">Tanggal</label>
+                                    <input type="date" class="w-full p-2 border rounded">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h3 class="font-bold text-xl mb-4">Tabel Hasil Pengukuran</h3>
+                            <div class="overflow-x-auto">
+                                <table class="w-full border-collapse border">
+                                    <thead class="bg-teal-500 text-white">
+                                        <tr>
+                                            <th class="border p-3">No</th>
+                                            <th class="border p-3">Sistem</th>
+                                            <th class="border p-3">Tegangan (V)</th>
+                                            <th class="border p-3">Arus (A)</th>
+                                            <th class="border p-3">Daya (W)</th>
+                                            <th class="border p-3">Efisiensi (%)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        ${['PLTS', 'PLTA', 'PLTB', 'Hybrid'].map((sys, idx) => `
+                                            <tr class="hover:bg-gray-50">
+                                                <td class="border p-3 text-center">${idx + 1}</td>
+                                                <td class="border p-3">${sys}</td>
+                                                <td class="border p-3">
+                                                    <input type="number" class="w-full p-1 border rounded" placeholder="V">
+                                                </td>
+                                                <td class="border p-3">
+                                                    <input type="number" class="w-full p-1 border rounded" placeholder="A">
+                                                </td>
+                                                <td class="border p-3">
+                                                    <input type="number" class="w-full p-1 border rounded" placeholder="W">
+                                                </td>
+                                                <td class="border p-3">
+                                                    <input type="number" class="w-full p-1 border rounded" placeholder="%">
+                                                </td>
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h3 class="font-bold text-xl mb-4">Analisis dan Kesimpulan</h3>
+                            <textarea class="w-full p-3 border rounded-lg h-32" 
+                                placeholder="Tuliskan analisis hasil praktikum dan kesimpulan Anda di sini..."></textarea>
+                        </div>
+
+                        <div>
+                            <h3 class="font-bold text-xl mb-4">Pertanyaan Diskusi</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <p class="font-bold mb-2">1. Sistem mana yang menghasilkan daya paling besar? Mengapa?</p>
+                                    <textarea class="w-full p-3 border rounded-lg h-20" placeholder="Jawaban Anda..."></textarea>
+                                </div>
+                                <div>
+                                    <p class="font-bold mb-2">2. Bagaimana pengaruh faktor lingkungan terhadap efisiensi masing-masing sistem?</p>
+                                    <textarea class="w-full p-3 border rounded-lg h-20" placeholder="Jawaban Anda..."></textarea>
+                                </div>
+                                <div>
+                                    <p class="font-bold mb-2">3. Apa keuntungan menggunakan sistem hybrid dibanding sistem tunggal?</p>
+                                    <textarea class="w-full p-3 border rounded-lg h-20" placeholder="Jawaban Anda..."></textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button onclick="alert('Fitur simpan jobsheet akan tersedia dalam versi lengkap!')" 
+                            class="w-full bg-teal-500 text-white py-3 rounded-lg font-bold hover:bg-teal-600 transition-colors">
+                            💾 Simpan Jobsheet (Demo)
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Navigation
+        function navigateTo(page, systemKey = null) {
+            state.currentPage = page;
+            if (systemKey) state.selectedSystem = systemKey;
+            render();
+        }
+
+        // Calculator
+        function calculate() {
+            const voltage = parseFloat(document.getElementById('voltage').value);
+            const current = parseFloat(document.getElementById('current').value);
+            const efficiency = parseFloat(document.getElementById('efficiency').value) || 100;
+
+            if (voltage && current) {
+                const power = voltage * current;
+                const actualPower = power * (efficiency / 100);
+
+                state.calculatorResult = {
+                    power: power.toFixed(2),
+                    actualPower: actualPower.toFixed(2),
+                    efficiency: efficiency
+                };
+
+                document.getElementById('calcResult').innerHTML = `
+                    <div class="mt-6 p-6 bg-green-50 border-2 border-green-500 rounded-lg">
+                        <h3 class="font-bold text-xl mb-4 text-green-900">✅ Hasil Perhitungan:</h3>
+                        <div class="space-y-3">
+                            <div class="flex justify-between items-center p-3 bg-white rounded">
+                                <span class="font-bold">Daya Teoritis:</span>
+                                <span class="text-2xl text-green-600 font-bold">${state.calculatorResult.power} Watt</span>
+                            </div>
+                            <div class="flex justify-between items-center p-3 bg-white rounded">
+                                <span class="font-bold">Daya Aktual:</span>
+                                <span class="text-2xl text-green-600 font-bold">${state.calculatorResult.actualPower} Watt</span>
+                            </div>
+                            <div class="flex justify-between items-center p-3 bg-white rounded">
+                                <span class="font-bold">Efisiensi:</span>
+                                <span class="text-2xl text-green-600 font-bold">${state.calculatorResult.efficiency}%</span>
+                            </div>
+                        </div>
+                        <div class="mt-4 p-4 bg-blue-50 rounded text-sm">
+                            <p class="font-bold mb-2">💡 Rumus yang Digunakan:</p>
+                            <p class="font-mono">P = V × I</p>
+                            <p class="font-mono">P aktual = P × (Efisiensi / 100)</p>
+                        </div>
+                    </div>
+                `;
+            } else {
+                alert('Mohon isi tegangan dan arus terlebih dahulu!');
+            }
+        }
+
+        // Quiz Functions
+        function answerQuiz(questionId, answerIndex) {
+            state.quizAnswers[questionId] = answerIndex;
+            render();
+        }
+
+        function calculateQuizScore() {
+            let correct = 0;
+            quizQuestions.forEach(q => {
+                if (state.quizAnswers[q.id] === q.correct) correct++;
+            });
+            return (correct / quizQuestions.length) * 100;
+        }
+
+        function showQuizResults() {
+            state.showResults = true;
+            render();
+            window.scrollTo(0, 0);
+        }
+
+        function retakeQuiz() {
+            state.quizAnswers = {};
+            state.showResults = false;
+            render();
+            window.scrollTo(0, 0);
+        }
+
+        // Main Render
+        function render() {
+            let content = '';
+            
+            switch(state.currentPage) {
+                case 'home':
+                    content = renderHome();
+                    break;
+                case 'detail':
+                    content = renderDetail();
+                    break;
+                case 'calculator':
+                    content = renderCalculator();
+                    break;
+                case 'quiz':
+                    content = renderQuiz();
+                    break;
+                case 'jobsheet':
+                    content = renderJobsheet();
+                    break;
+                default:
+                    content = renderHome();
+            }
+            
+            document.getElementById('content').innerHTML = content;
+        }
+
+        // Initialize
+        window.onload = function() {
+            render();
+        };
+    </script>
+</body>
+</html>
